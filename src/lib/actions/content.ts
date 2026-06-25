@@ -2,6 +2,7 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { put, del } from "@vercel/blob";
 import { db } from "@/db/client";
 import {
   services,
@@ -10,6 +11,9 @@ import {
   pricingPlans,
 } from "@/db/schema";
 import { requireAdmin } from "@/lib/current-admin";
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 function revalidateAll() {
   revalidatePath("/");
@@ -114,6 +118,8 @@ export async function deleteServiceQuestionAction(id: string) {
 export type PortfolioItemInput = {
   category: string;
   title: string;
+  imageUrl: string | null;
+  projectUrl: string | null;
   position: number;
   active: boolean;
 };
@@ -129,14 +135,62 @@ export async function updatePortfolioItemAction(
   input: PortfolioItemInput
 ) {
   await requireAdmin();
+
+  const [existing] = await db
+    .select({ imageUrl: portfolioItems.imageUrl })
+    .from(portfolioItems)
+    .where(eq(portfolioItems.id, id))
+    .limit(1);
+
+  if (existing?.imageUrl && existing.imageUrl !== input.imageUrl) {
+    await del(existing.imageUrl).catch(() => {});
+  }
+
   await db.update(portfolioItems).set(input).where(eq(portfolioItems.id, id));
   revalidateAll();
 }
 
 export async function deletePortfolioItemAction(id: string) {
   await requireAdmin();
+
+  const [existing] = await db
+    .select({ imageUrl: portfolioItems.imageUrl })
+    .from(portfolioItems)
+    .where(eq(portfolioItems.id, id))
+    .limit(1);
+
+  if (existing?.imageUrl) {
+    await del(existing.imageUrl).catch(() => {});
+  }
+
   await db.delete(portfolioItems).where(eq(portfolioItems.id, id));
   revalidateAll();
+}
+
+export async function uploadPortfolioImageAction(
+  formData: FormData
+): Promise<{ url?: string; error?: string }> {
+  await requireAdmin();
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Aucun fichier reçu" };
+  }
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    return { error: "Format non supporté (JPEG, PNG, WEBP ou GIF uniquement)" };
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return { error: "Image trop lourde (5 Mo maximum)" };
+  }
+
+  const extension = file.type.split("/")[1];
+  const blob = await put(
+    `portfolio/${crypto.randomUUID()}.${extension}`,
+    file,
+    { access: "public", addRandomSuffix: false }
+  );
+
+  return { url: blob.url };
 }
 
 // ---------- Pricing plans ----------

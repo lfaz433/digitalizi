@@ -78,6 +78,8 @@ export const portfolioItems = pgTable("portfolio_items", {
   id: uuid("id").primaryKey().defaultRandom(),
   category: text("category").notNull(), // sites | ads | design | resultats
   title: text("title").notNull(),
+  imageUrl: text("image_url"),
+  projectUrl: text("project_url"),
   position: integer("position").notNull().default(0),
   active: boolean("active").notNull().default(true),
 });
