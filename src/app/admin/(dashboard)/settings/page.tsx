@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/tabs";
 import {
   getAllServices,
+  getAllServiceQuestions,
   getAllPortfolioItems,
   getAllPricingPlans,
 } from "@/lib/content-store";
@@ -23,12 +24,14 @@ export default async function SettingsPage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   const { tab } = await searchParams;
-  const [services, portfolioItems, pricingPlans, admin] = await Promise.all([
-    getAllServices(),
-    getAllPortfolioItems(),
-    getAllPricingPlans(),
-    getCurrentAdmin(),
-  ]);
+  const [services, serviceQuestions, portfolioItems, pricingPlans, admin] =
+    await Promise.all([
+      getAllServices(),
+      getAllServiceQuestions(),
+      getAllPortfolioItems(),
+      getAllPricingPlans(),
+      getCurrentAdmin(),
+    ]);
 
   const defaultTab = ["services", "portfolio", "pricing", "account"].includes(
     tab ?? ""
@@ -52,7 +55,7 @@ export default async function SettingsPage({
         </TabsList>
 
         <TabsContent value="services" className="mt-6">
-          <ServicesEditor services={services} />
+          <ServicesEditor services={services} questions={serviceQuestions} />
         </TabsContent>
         <TabsContent value="portfolio" className="mt-6">
           <PortfolioEditor items={portfolioItems} />

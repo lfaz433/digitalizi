@@ -12,13 +12,14 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ICON_OPTIONS, getIcon } from "@/components/site/icon-map";
-import type { ServiceRow } from "@/lib/content-store";
+import type { ServiceRow, ServiceQuestionRow } from "@/lib/content-store";
 import {
   createServiceAction,
   updateServiceAction,
   deleteServiceAction,
   type ServiceInput,
 } from "@/lib/actions/content";
+import { ServiceQuestionsEditor } from "@/components/admin/service-questions-editor";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 
 const emptyForm: ServiceInput = {
@@ -29,7 +30,13 @@ const emptyForm: ServiceInput = {
   active: true,
 };
 
-export function ServicesEditor({ services }: { services: ServiceRow[] }) {
+export function ServicesEditor({
+  services,
+  questions,
+}: {
+  services: ServiceRow[];
+  questions: ServiceQuestionRow[];
+}) {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ServiceInput>(emptyForm);
@@ -132,6 +139,11 @@ export function ServicesEditor({ services }: { services: ServiceRow[] }) {
                   Masqué
                 </Badge>
               )}
+              <ServiceQuestionsEditor
+                serviceId={s.id}
+                serviceTitle={s.title}
+                questions={questions.filter((q) => q.serviceId === s.id)}
+              />
             </div>
           );
         })}

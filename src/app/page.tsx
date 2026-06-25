@@ -11,6 +11,7 @@ import { FinalCTA } from "@/components/site/final-cta";
 import { Footer } from "@/components/site/footer";
 import {
   getActiveServices,
+  getAllServiceQuestions,
   getActivePortfolioItems,
   getActivePricingPlans,
 } from "@/lib/content-store";
@@ -18,11 +19,13 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [services, portfolioItems, pricingPlans] = await Promise.all([
-    getActiveServices(),
-    getActivePortfolioItems(),
-    getActivePricingPlans(),
-  ]);
+  const [services, serviceQuestions, portfolioItems, pricingPlans] =
+    await Promise.all([
+      getActiveServices(),
+      getAllServiceQuestions(),
+      getActivePortfolioItems(),
+      getActivePricingPlans(),
+    ]);
 
   return (
     <>
@@ -30,7 +33,7 @@ export default async function Home() {
       <main className="flex-1">
         <Hero />
         <Problem />
-        <Solution services={services} />
+        <Solution services={services} questions={serviceQuestions} />
         <Portfolio items={portfolioItems} />
         <Process />
         <Testimonials />

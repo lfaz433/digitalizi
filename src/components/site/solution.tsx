@@ -4,12 +4,18 @@ import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { DialogTrigger } from "@/components/ui/dialog";
 import { QualificationDialog } from "@/components/site/qualification-dialog";
-import { getServiceQuestions } from "@/lib/qualification-data";
+import { buildServiceConfig } from "@/lib/qualification-data";
 import { getIcon } from "@/components/site/icon-map";
 import { ArrowRight } from "lucide-react";
-import type { ServiceRow } from "@/lib/content-store";
+import type { ServiceRow, ServiceQuestionRow } from "@/lib/content-store";
 
-export function Solution({ services }: { services: ServiceRow[] }) {
+export function Solution({
+  services,
+  questions,
+}: {
+  services: ServiceRow[];
+  questions: ServiceQuestionRow[];
+}) {
   return (
     <section id="solution" className="py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -47,7 +53,11 @@ export function Solution({ services }: { services: ServiceRow[] }) {
                   </ul>
 
                   <QualificationDialog
-                    service={getServiceQuestions(s.slug, s.title)}
+                    service={buildServiceConfig(
+                      s.id,
+                      s.title,
+                      questions.filter((q) => q.serviceId === s.id)
+                    )}
                     trigger={
                       <DialogTrigger className="mt-5 flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
                         Démarrer

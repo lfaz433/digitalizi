@@ -26,7 +26,7 @@ import {
   updateLeadStatusAction,
   updateLeadNotesAction,
 } from "@/lib/actions/leads";
-import { Loader2, Search } from "lucide-react";
+import { ChevronRight, Loader2, Search } from "lucide-react";
 
 type Filter = "all" | "accepted" | "rejected";
 
@@ -173,13 +173,14 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
             <TableHead>Email</TableHead>
             <TableHead>Budget</TableHead>
             <TableHead>Statut CRM</TableHead>
+            <TableHead />
           </TableRow>
         </TableHeader>
         <TableBody>
           {filtered.length === 0 && (
             <TableRow>
               <TableCell
-                colSpan={7}
+                colSpan={8}
                 className="py-10 text-center text-muted-foreground"
               >
                 Aucun lead pour le moment.
@@ -208,6 +209,20 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
               </TableCell>
               <TableCell>
                 <StatusSelect lead={lead} />
+              </TableCell>
+              <TableCell>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelected(lead);
+                  }}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" })
+                  )}
+                >
+                  Voir plus
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
               </TableCell>
             </TableRow>
           ))}

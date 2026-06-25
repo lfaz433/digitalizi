@@ -3,7 +3,12 @@
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
-import { services, portfolioItems, pricingPlans } from "@/db/schema";
+import {
+  services,
+  serviceQuestions,
+  portfolioItems,
+  pricingPlans,
+} from "@/db/schema";
 import { requireAdmin } from "@/lib/current-admin";
 
 function revalidateAll() {
@@ -64,6 +69,43 @@ export async function updateServiceAction(
 export async function deleteServiceAction(id: string) {
   await requireAdmin();
   await db.delete(services).where(eq(services.id, id));
+  revalidateAll();
+}
+
+// ---------- Service questions ----------
+
+export type ServiceQuestionInput = {
+  serviceId: string;
+  label: string;
+  type: "choice" | "text";
+  options: string[];
+  placeholder: string;
+  position: number;
+};
+
+export async function createServiceQuestionAction(
+  input: ServiceQuestionInput
+) {
+  await requireAdmin();
+  await db.insert(serviceQuestions).values(input);
+  revalidateAll();
+}
+
+export async function updateServiceQuestionAction(
+  id: string,
+  input: ServiceQuestionInput
+) {
+  await requireAdmin();
+  await db
+    .update(serviceQuestions)
+    .set(input)
+    .where(eq(serviceQuestions.id, id));
+  revalidateAll();
+}
+
+export async function deleteServiceQuestionAction(id: string) {
+  await requireAdmin();
+  await db.delete(serviceQuestions).where(eq(serviceQuestions.id, id));
   revalidateAll();
 }
 

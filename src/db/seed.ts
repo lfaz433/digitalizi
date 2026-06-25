@@ -2,7 +2,87 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import bcrypt from "bcryptjs";
-import { adminUsers, services, portfolioItems, pricingPlans } from "./schema";
+import {
+  adminUsers,
+  services,
+  serviceQuestions,
+  portfolioItems,
+  pricingPlans,
+} from "./schema";
+
+const DEFAULT_QUESTIONS: Record<
+  string,
+  { label: string; type: "choice" | "text"; options?: string[]; placeholder?: string }[]
+> = {
+  branding: [
+    {
+      label: "Avez-vous déjà un logo ?",
+      type: "choice",
+      options: ["Oui, j'ai déjà un logo", "Non, je dois en créer un"],
+    },
+    {
+      label: "Avez-vous des couleurs ou un style préféré ?",
+      type: "text",
+      placeholder: "Ex : bleu et blanc, style minimaliste...",
+    },
+    {
+      label: "Pouvez-vous citer 1 à 2 concurrents ?",
+      type: "text",
+      placeholder: "Nom de vos concurrents",
+    },
+  ],
+  content: [
+    {
+      label: "Avez-vous déjà des photos disponibles ?",
+      type: "choice",
+      options: ["Oui", "Non", "Quelques-unes"],
+    },
+    {
+      label: "Avez-vous déjà des vidéos disponibles ?",
+      type: "choice",
+      options: ["Oui", "Non", "Quelques-unes"],
+    },
+    {
+      label: "Quelle fréquence de publication souhaitez-vous ?",
+      type: "choice",
+      options: ["Hebdomadaire", "Mensuelle", "Ponctuelle"],
+    },
+  ],
+  web: [
+    {
+      label: "Avez-vous déjà un nom de domaine ?",
+      type: "choice",
+      options: ["Oui, j'en ai déjà un", "Non, j'ai besoin d'aide"],
+    },
+    {
+      label: "Combien de produits / services souhaitez-vous présenter ?",
+      type: "text",
+      placeholder: "Ex : 10 produits, 3 services...",
+    },
+    {
+      label: "Avez-vous des photos prêtes pour le site ?",
+      type: "choice",
+      options: ["Oui", "Non", "Partiellement"],
+    },
+  ],
+  ads: [
+    {
+      label: "Quel est votre objectif principal ?",
+      type: "choice",
+      options: ["Générer des leads", "Vendre en ligne", "Notoriété de marque"],
+    },
+    {
+      label: "Avez-vous déjà lancé des campagnes publicitaires ?",
+      type: "choice",
+      options: ["Oui", "Non, c'est la première fois"],
+    },
+    {
+      label: "Quelle audience souhaitez-vous cibler ?",
+      type: "text",
+      placeholder: "Ex : femmes 25-40 ans, Alger...",
+    },
+  ],
+};
 
 async function seed() {
   const { db } = await import("./client");
@@ -39,6 +119,26 @@ async function seed() {
       },
     ]);
     console.log("Seeded services");
+  }
+
+  const existingQuestions = await db.select().from(serviceQuestions);
+  if (existingQuestions.length === 0) {
+    const allServices = await db.select().from(services);
+    for (const service of allServices) {
+      const defaults = DEFAULT_QUESTIONS[service.slug];
+      if (!defaults) continue;
+      await db.insert(serviceQuestions).values(
+        defaults.map((q, i) => ({
+          serviceId: service.id,
+          label: q.label,
+          type: q.type,
+          options: q.options ?? [],
+          placeholder: q.placeholder ?? "",
+          position: i,
+        }))
+      );
+    }
+    console.log("Seeded service questions");
   }
 
   const existingPortfolio = await db.select().from(portfolioItems);

@@ -7,6 +7,7 @@ import {
   boolean,
   jsonb,
 } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 
 export const adminUsers = pgTable("admin_users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -46,6 +47,32 @@ export const services = pgTable("services", {
   position: integer("position").notNull().default(0),
   active: boolean("active").notNull().default(true),
 });
+
+export const serviceQuestions = pgTable("service_questions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  serviceId: uuid("service_id")
+    .notNull()
+    .references(() => services.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  type: text("type").notNull().default("text"), // "choice" | "text"
+  options: jsonb("options").notNull().default([]), // string[]
+  placeholder: text("placeholder").notNull().default(""),
+  position: integer("position").notNull().default(0),
+});
+
+export const servicesRelations = relations(services, ({ many }) => ({
+  questions: many(serviceQuestions),
+}));
+
+export const serviceQuestionsRelations = relations(
+  serviceQuestions,
+  ({ one }) => ({
+    service: one(services, {
+      fields: [serviceQuestions.serviceId],
+      references: [services.id],
+    }),
+  })
+);
 
 export const portfolioItems = pgTable("portfolio_items", {
   id: uuid("id").primaryKey().defaultRandom(),
