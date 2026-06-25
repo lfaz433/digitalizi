@@ -123,3 +123,10 @@ export const serviceQualifications: Record<string, ServiceConfig> = {
     ],
   },
 };
+
+export function getServiceQuestions(
+  slug: string,
+  title: string
+): ServiceConfig {
+  return serviceQualifications[slug] ?? { id: slug, title, questions: [] };
+}

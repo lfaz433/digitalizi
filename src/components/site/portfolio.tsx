@@ -2,35 +2,16 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Globe, Megaphone, Palette, TrendingUp } from "lucide-react";
+import type { PortfolioItemRow } from "@/lib/content-store";
 
 const categories = [
-  {
-    value: "sites",
-    label: "Sites réalisés",
-    icon: Globe,
-    items: ["Restaurant Le Comptoir", "Cabinet Avocats Nour", "Boutique Bijoux Lyna", "Cliniq Santé"],
-  },
-  {
-    value: "ads",
-    label: "Publicités",
-    icon: Megaphone,
-    items: ["Lancement produit — Meta Ads", "Génération de leads — Google Ads", "Campagne TikTok e-commerce", "Retargeting catalogue"],
-  },
-  {
-    value: "design",
-    label: "Créations graphiques",
-    icon: Palette,
-    items: ["Identité visuelle Atlas Immo", "Brandbook Café Noir", "Packaging Cosmétiques Aura", "Charte graphique Studio Fit"],
-  },
-  {
-    value: "resultats",
-    label: "Résultats clients",
-    icon: TrendingUp,
-    items: ["+180% de leads en 3 mois", "ROAS x4.2 sur Meta Ads", "+540 demandes de devis/mois", "Délai moyen de livraison : 11 jours"],
-  },
+  { value: "sites", label: "Sites réalisés", icon: Globe },
+  { value: "ads", label: "Publicités", icon: Megaphone },
+  { value: "design", label: "Créations graphiques", icon: Palette },
+  { value: "resultats", label: "Résultats clients", icon: TrendingUp },
 ];
 
-export function Portfolio() {
+export function Portfolio({ items }: { items: PortfolioItemRow[] }) {
   return (
     <section id="portfolio" className="border-y border-border bg-card/40 py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -57,21 +38,30 @@ export function Portfolio() {
             ))}
           </TabsList>
 
-          {categories.map((c) => (
-            <TabsContent key={c.value} value={c.value} className="mt-10">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {c.items.map((item) => (
-                  <div
-                    key={item}
-                    className="group flex aspect-[4/3] flex-col justify-between rounded-xl border border-border bg-background p-5"
-                  >
-                    <c.icon className="h-6 w-6 text-primary/70" />
-                    <p className="text-sm font-medium">{item}</p>
+          {categories.map((c) => {
+            const categoryItems = items.filter((i) => i.category === c.value);
+            return (
+              <TabsContent key={c.value} value={c.value} className="mt-10">
+                {categoryItems.length === 0 ? (
+                  <p className="py-10 text-center text-sm text-muted-foreground">
+                    Aucune réalisation ajoutée pour le moment.
+                  </p>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {categoryItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="group flex aspect-[4/3] flex-col justify-between rounded-xl border border-border bg-background p-5"
+                      >
+                        <c.icon className="h-6 w-6 text-primary/70" />
+                        <p className="text-sm font-medium">{item.title}</p>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </TabsContent>
-          ))}
+                )}
+              </TabsContent>
+            );
+          })}
         </Tabs>
       </div>
     </section>

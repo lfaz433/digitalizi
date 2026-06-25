@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import {
   Table,
   TableBody,
@@ -18,11 +18,25 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { Lead } from "@/lib/lead-types";
-import { Search } from "lucide-react";
+import type { Lead, LeadStatus } from "@/lib/lead-types";
+import { LEAD_STATUS_LABELS } from "@/lib/lead-types";
+import {
+  updateLeadStatusAction,
+  updateLeadNotesAction,
+} from "@/lib/actions/leads";
+import { Loader2, Search } from "lucide-react";
 
 type Filter = "all" | "accepted" | "rejected";
+
+const STATUS_STYLES: Record<LeadStatus, string> = {
+  new: "bg-muted text-foreground",
+  contacted: "bg-chart-2/15 text-chart-2",
+  qualified: "bg-chart-4/15 text-chart-4",
+  won: "bg-primary/15 text-primary",
+  lost: "bg-destructive/15 text-destructive",
+};
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString("fr-FR", {
@@ -32,6 +46,71 @@ function formatDate(iso: string) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function StatusSelect({ lead }: { lead: Lead }) {
+  const [status, setStatus] = useState(lead.status);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <select
+      value={status}
+      disabled={pending}
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => {
+        const next = e.target.value as LeadStatus;
+        setStatus(next);
+        startTransition(async () => {
+          await updateLeadStatusAction(lead.id, next);
+        });
+      }}
+      className={cn(
+        "rounded-full border-none px-2 py-1 text-xs font-medium outline-none",
+        STATUS_STYLES[status]
+      )}
+    >
+      {Object.entries(LEAD_STATUS_LABELS).map(([value, label]) => (
+        <option key={value} value={value} className="bg-card text-foreground">
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function NotesEditor({ lead }: { lead: Lead }) {
+  const [notes, setNotes] = useState(lead.notes);
+  const [pending, startTransition] = useTransition();
+  const [saved, setSaved] = useState(false);
+
+  function handleSave() {
+    startTransition(async () => {
+      await updateLeadNotesAction(lead.id, notes);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1500);
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-border pt-3">
+      <p className="text-xs text-muted-foreground">Notes internes</p>
+      <textarea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        placeholder="Ajouter une note sur ce lead..."
+        rows={3}
+        className="w-full rounded-lg border border-border bg-background p-2.5 text-sm outline-none focus:border-primary"
+      />
+      <button
+        onClick={handleSave}
+        disabled={pending}
+        className={cn(buttonVariants({ size: "sm", variant: "outline" }), "self-end")}
+      >
+        {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        {saved ? "Enregistré" : "Enregistrer"}
+      </button>
+    </div>
+  );
 }
 
 export function LeadsTable({ leads }: { leads: Lead[] }) {
@@ -68,7 +147,7 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              {f === "all" ? "Tous" : f === "accepted" ? "Acceptés" : "Refusés"}
+              {f === "all" ? "Tous" : f === "accepted" ? "Qualifiés" : "Refusés"}
             </button>
           ))}
         </div>
@@ -93,7 +172,7 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
             <TableHead>Téléphone</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Budget</TableHead>
-            <TableHead>Statut</TableHead>
+            <TableHead>Statut CRM</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -128,15 +207,7 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
                 {lead.budget}
               </TableCell>
               <TableCell>
-                <Badge
-                  className={cn(
-                    lead.outcome === "accepted"
-                      ? "bg-primary/15 text-primary"
-                      : "bg-destructive/15 text-destructive"
-                  )}
-                >
-                  {lead.outcome === "accepted" ? "Accepté" : "Refusé"}
-                </Badge>
+                <StatusSelect lead={lead} />
               </TableCell>
             </TableRow>
           ))}
@@ -157,7 +228,7 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge
                   className={cn(
                     selected.outcome === "accepted"
@@ -165,9 +236,10 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
                       : "bg-destructive/15 text-destructive"
                   )}
                 >
-                  {selected.outcome === "accepted" ? "Accepté" : "Refusé"}
+                  {selected.outcome === "accepted" ? "Qualifié" : "Refusé"}
                 </Badge>
                 <Badge variant="outline">{selected.budget}</Badge>
+                <StatusSelect lead={selected} />
               </div>
 
               <div className="flex flex-col gap-2.5 border-t border-border pt-3">
@@ -180,6 +252,8 @@ export function LeadsTable({ leads }: { leads: Lead[] }) {
                   </div>
                 ))}
               </div>
+
+              <NotesEditor lead={selected} />
             </>
           )}
         </DialogContent>

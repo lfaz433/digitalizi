@@ -2,9 +2,9 @@ export const ADMIN_SESSION_COOKIE = "digitalizi_admin_session";
 const SESSION_DURATION_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
 
 function getSecret(): string {
-  const secret = process.env.ADMIN_SESSION_SECRET;
+  const secret = process.env.SUPABASE_JWT_SECRET;
   if (!secret) {
-    throw new Error("ADMIN_SESSION_SECRET is not set");
+    throw new Error("SUPABASE_JWT_SECRET is not set");
   }
   return secret;
 }
@@ -31,23 +31,31 @@ async function sign(payload: string): Promise<string> {
   return toHex(signature);
 }
 
-export async function createSessionToken(): Promise<string> {
+export async function createSessionToken(userId: string): Promise<string> {
   const exp = Date.now() + SESSION_DURATION_MS;
-  const payload = String(exp);
+  const payload = `${userId}.${exp}`;
   const signature = await sign(payload);
   return `${payload}.${signature}`;
+}
+
+export async function readSessionToken(
+  token: string | undefined
+): Promise<{ userId: string } | null> {
+  if (!token) return null;
+  const [userId, expRaw, signature] = token.split(".");
+  if (!userId || !expRaw || !signature) return null;
+
+  const exp = Number(expRaw);
+  if (!Number.isFinite(exp) || Date.now() > exp) return null;
+
+  const expectedSignature = await sign(`${userId}.${expRaw}`);
+  if (expectedSignature !== signature) return null;
+
+  return { userId };
 }
 
 export async function isValidSessionToken(
   token: string | undefined
 ): Promise<boolean> {
-  if (!token) return false;
-  const [payload, signature] = token.split(".");
-  if (!payload || !signature) return false;
-
-  const exp = Number(payload);
-  if (!Number.isFinite(exp) || Date.now() > exp) return false;
-
-  const expectedSignature = await sign(payload);
-  return expectedSignature === signature;
+  return (await readSessionToken(token)) !== null;
 }
