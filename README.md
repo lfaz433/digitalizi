@@ -1,36 +1,37 @@
 # Digitalizi
 
-Site marketing + tunnel de vente pour Digitalizi, agence de croissance digitale.
+Site marketing + tunnel de vente + CRM interne ("Digitalizi OS") pour Digitalizi, agence de croissance digitale.
 
 **Live :** https://digitalizi.vercel.app
 **Repo :** https://github.com/lfaz433/digitalizi
 
 ## Stack
 
-- [Next.js 16](https://nextjs.org) (App Router, Turbopack)
+- [Next.js 16](https://nextjs.org) (App Router, Turbopack, Server Actions)
 - [Tailwind CSS v4](https://tailwindcss.com)
 - [shadcn/ui](https://ui.shadcn.com) (base-ui)
 - [Framer Motion](https://www.framer.com/motion/) pour les animations
+- [Supabase Postgres](https://supabase.com) + [Drizzle ORM](https://orm.drizzle.team) pour les données
 - Hébergé sur [Vercel](https://vercel.com), connecté au repo GitHub (déploiement auto sur push vers `main`)
 
-## Fonctionnalités du site
+## Fonctionnalités du site public
 
 ### 1. Page d'accueil (tunnel de vente)
 
-Tout vit dans [src/app/page.tsx](src/app/page.tsx), assemblé à partir des sections dans [src/components/site](src/components/site) :
+Tout vit dans [src/app/page.tsx](src/app/page.tsx), assemblé à partir des sections dans [src/components/site](src/components/site). Les sections **Solution**, **Portfolio** et **Pricing** sont alimentées dynamiquement depuis la base de données ([src/lib/content-store.ts](src/lib/content-store.ts)) — leur contenu se modifie depuis `/admin/settings`, pas dans le code.
 
 | Section | Fichier | Rôle |
 |---|---|---|
-| Header | `header.tsx` | Navigation sticky, CTA "Réserver un appel" (desktop + menu mobile) |
+| Header | `header.tsx` | Navigation sticky, CTA "Réserver un appel" |
 | Hero | `hero.tsx` | Titre/sous-titre principal, CTA, mockup vidéo, stats |
-| Problème | `problem.tsx` | 5 pain points (pas de site, réseaux inactifs, etc.) |
-| Solution | `solution.tsx` | 4 piliers de services (Branding, Content, Web, Ads), chacun avec un bouton **"Démarrer"** qui ouvre le formulaire de qualification |
-| Portfolio | `portfolio.tsx` | Onglets Sites / Pubs / Graphisme / Résultats |
-| Process | `process.tsx` | Les 6 étapes de la méthode (Audit → Optimisation) |
-| Témoignages | `testimonials.tsx` | Avis clients avec résultats chiffrés |
-| Pricing | `pricing.tsx` | 3 packages (Starter / Growth / Premium) |
-| FAQ | `faq.tsx` | Accordéon de questions fréquentes |
-| CTA final | `final-cta.tsx` | Dernier appel à l'action avant le footer |
+| Problème | `problem.tsx` | 5 pain points |
+| Solution | `solution.tsx` | Services (depuis la DB), chacun avec un bouton **"Démarrer"** qui ouvre le formulaire de qualification |
+| Portfolio | `portfolio.tsx` | Onglets Sites / Pubs / Graphisme / Résultats (depuis la DB) |
+| Process | `process.tsx` | Les 6 étapes de la méthode |
+| Témoignages | `testimonials.tsx` | Avis clients |
+| Pricing | `pricing.tsx` | Packages (depuis la DB) |
+| FAQ | `faq.tsx` | Accordéon |
+| CTA final | `final-cta.tsx` | Dernier appel à l'action |
 | Footer | `footer.tsx` | Liens + contact |
 
 Tous les boutons "Réserver un appel" pointent vers le lien Calendly configuré dans [src/lib/constants.ts](src/lib/constants.ts).
@@ -38,62 +39,81 @@ Tous les boutons "Réserver un appel" pointent vers le lien Calendly configuré 
 ### 2. Formulaire de qualification par service
 
 Composant : [src/components/site/qualification-dialog.tsx](src/components/site/qualification-dialog.tsx)
-Données/questions : [src/lib/qualification-data.ts](src/lib/qualification-data.ts)
+Questions par service : [src/lib/qualification-data.ts](src/lib/qualification-data.ts) (clé = `slug` du service en DB ; un service sans questions définies retombe sur coordonnées + budget uniquement)
 
-Chaque carte de la section Solution ouvre une modale multi-étapes **spécifique au service choisi** :
-
-- **Branding** : logo existant ? couleurs/style préféré ? concurrents ?
-- **Content Creation** : photos/vidéos disponibles ? fréquence de publication ?
-- **Web Development** : nom de domaine ? nombre de produits/services ? photos prêtes ?
-- **Media Buying** : objectif principal ? expérience publicitaire ? audience cible ?
-
-Puis, pour **tous** les services :
+Chaque carte de la section Solution ouvre une modale multi-étapes spécifique au service, puis pour tous les services :
 
 1. **Coordonnées** — nom, téléphone, email (validés avant de continuer)
 2. **Budget** — Moins de 10 000 DA / 10 000–100 000 DA / Plus de 100 000 DA
 
 **Logique de filtrage** :
-- Budget < 10 000 DA → écran de refus poli (le prospect peut revenir plus tard)
+- Budget < 10 000 DA → écran de refus poli
 - Budget ≥ 10 000 DA → écran d'acceptation avec lien Calendly **pré-rempli** (nom, email, téléphone en paramètre `a1`)
 
-Chaque soumission (acceptée ou refusée) est envoyée à `POST /api/leads` et enregistrée.
+Chaque soumission est enregistrée en base via `POST /api/leads` et apparaît immédiatement dans le CRM.
 
-> Pour que le téléphone apparaisse dans les détails du rendez-vous Calendly, l'événement Calendly doit avoir une question personnalisée configurée en première position (sinon le paramètre `a1` est ignoré silencieusement par Calendly).
+> Pour que le téléphone apparaisse dans les détails du rendez-vous Calendly, l'événement Calendly doit avoir une question personnalisée configurée en première position (sinon `a1` est ignoré silencieusement par Calendly).
 
-### 3. Admin Dashboard — "Digitalizi OS"
+## Digitalizi OS — le CRM admin
 
-Accessible sur `/admin`, protégé par mot de passe.
+Accessible sur `/admin`, protégé par authentification email + mot de passe (table `admin_users`, mots de passe hashés en bcrypt).
 
-- [src/app/admin/login/page.tsx](src/app/admin/login/page.tsx) — écran de connexion
-- [src/app/admin/page.tsx](src/app/admin/page.tsx) — dashboard : cartes statistiques (total, acceptés, refusés, taux de conversion) + table des leads avec recherche et filtres (Tous/Acceptés/Refusés)
-- Clic sur une ligne → détail complet du lead (coordonnées, réponses au questionnaire, budget, statut)
-- [src/components/admin/logout-button.tsx](src/components/admin/logout-button.tsx) — déconnexion
+### Leads (`/admin`)
 
-**Protection** : [src/proxy.ts](src/proxy.ts) intercepte toutes les requêtes vers `/admin/*` et vérifie un cookie de session signé (HMAC) créé par `/api/admin/login`. Sans session valide → redirection vers `/admin/login`.
+- Statistiques : total, qualifiés (budget OK), gagnés, perdus, taux de qualification
+- Table avec recherche + filtre (Tous / Qualifiés / Refusés)
+- Chaque lead a un **statut CRM** modifiable directement dans la liste : Nouveau → Contacté → Qualifié → Gagné / Perdu
+- Clic sur une ligne → détail complet (coordonnées, réponses au questionnaire, **notes internes** éditables)
 
-### 4. Stockage des leads
+Code : [src/components/admin/leads-table.tsx](src/components/admin/leads-table.tsx), actions dans [src/lib/actions/leads.ts](src/lib/actions/leads.ts)
 
-[src/lib/lead-store.ts](src/lib/lead-store.ts) écrit actuellement dans un fichier JSON local (`data/leads.json`, ignoré par git).
+### Paramètres (`/admin/settings`)
 
-⚠️ **Limite connue** : sur Vercel, le système de fichiers est éphémère — les leads enregistrés en production **ne persistent pas** de façon fiable entre déploiements ou instances serverless. C'est suffisant pour du développement local, mais **avant d'utiliser le dashboard en prod avec de vrais clients**, il faut remplacer ce store par une vraie base de données (ex. Postgres via Neon sur le Vercel Marketplace, ou Upstash Redis). Seul `lead-store.ts` serait à modifier — le reste de l'app (API, dashboard) n'a pas besoin de changer.
+Quatre onglets pour piloter le contenu du site sans toucher au code :
+
+| Onglet | Gère | Composant |
+|---|---|---|
+| Services | Les piliers de la section "Solution" (titre, icône, liste de points, visibilité) | `services-editor.tsx` |
+| Réalisations | Le contenu des 4 onglets "Nos réalisations" | `portfolio-editor.tsx` |
+| Packages | Les offres de "Des packages clairs, sans surprise" | `pricing-editor.tsx` |
+| Mon compte | Nom / email / mot de passe de l'admin connecté | `account-form.tsx` |
+
+Toutes les mutations passent par des **Server Actions** ([src/lib/actions/content.ts](src/lib/actions/content.ts), `account.ts`), protégées par `requireAdmin()` ([src/lib/current-admin.ts](src/lib/current-admin.ts)).
+
+### Authentification
+
+- [src/app/admin/login/page.tsx](src/app/admin/login/page.tsx) — connexion email + mot de passe
+- [src/app/api/admin/login/route.ts](src/app/api/admin/login/route.ts) — vérifie contre `admin_users`, pose un cookie de session signé (HMAC, `SUPABASE_JWT_SECRET`)
+- [src/proxy.ts](src/proxy.ts) — protège tout `/admin/*` (sauf `/admin/login`) ; sans session valide → redirection login
+- [src/components/admin/user-menu.tsx](src/components/admin/user-menu.tsx) — menu utilisateur (nom/email, lien "Mon compte", déconnexion) dans la barre du dashboard
+
+**Compte admin initial** (créé par le script de seed) :
+- Email : `admin@digitalizi.pro`
+- Mot de passe : `Digitalizi2026!` — change-le depuis `/admin/settings` → Mon compte dès la première connexion.
+
+## Base de données
+
+Schéma Drizzle dans [src/db/schema.ts](src/db/schema.ts), 5 tables : `admin_users`, `leads`, `services`, `portfolio_items`, `pricing_plans`. Hébergées sur Supabase (provisionné via le Vercel Marketplace, connecté automatiquement au projet).
+
+```bash
+npm run db:generate   # génère une migration après modification du schéma
+npm run db:migrate     # applique les migrations
+npm run db:seed        # données de démo + premier compte admin (idempotent)
+```
 
 ## Variables d'environnement
 
-| Variable | Rôle |
-|---|---|
-| `ADMIN_PASSWORD` | Mot de passe pour se connecter à `/admin` |
-| `ADMIN_SESSION_SECRET` | Secret utilisé pour signer le cookie de session admin |
-
-En local : voir `.env.local` (non versionné). En production : configurées sur Vercel (`vercel env ls` pour vérifier, `vercel env add` pour en ajouter/changer).
+Toutes injectées automatiquement par l'intégration Supabase ↔ Vercel (visibles avec `vercel env ls`) : `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `SUPABASE_JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, etc. En local, récupérables avec `vercel env pull .env.local`.
 
 ## Développement local
 
 ```bash
 npm install
+vercel env pull .env.local   # récupère les secrets Supabase/Vercel
 npm run dev
 ```
 
-Ouvrir [http://localhost:3000](http://localhost:3000). Le dashboard admin est sur [http://localhost:3000/admin](http://localhost:3000/admin).
+Ouvrir [http://localhost:3000](http://localhost:3000). Le CRM admin est sur [http://localhost:3000/admin](http://localhost:3000/admin).
 
 ```bash
 npm run lint        # ESLint
